@@ -4,7 +4,7 @@ import streamlit as st
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 
-st.header('ANALISE DE NOTAS - PREVENDO')
+st.title("Previsão e Análise de Notas")
 
 estudos = pd.DataFrame({
 'notas':[1,2,4,6,8,10],
