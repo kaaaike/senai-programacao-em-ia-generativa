@@ -1,0 +1,4 @@
+AULA 2
+- Atividades/ desafios lógicos em python;
+- Streamlit;
+- Arquivo requiriments.txt (Arquivo de instalação de libs na hospedagem, para que elas sejam instaladas automaticamente).

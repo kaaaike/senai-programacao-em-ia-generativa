@@ -1,0 +1,5 @@
+AULA 4
+- Criação de Prompts;
+- Papo sobre como a IA está se apresentando dos últimos e o futuro da IA;
+- Pandas;
+- Streamlit CLoud (Hospedando nossa aplicação na Nuvem gratuitamente).

@@ -1,0 +1,4 @@
+AULA 1
+- Apresentação do Curso;
+- Linguagem Python;
+- Códigos "Hello world".

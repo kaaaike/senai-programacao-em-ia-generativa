@@ -1,0 +1,4 @@
+AULA 5
+- Aprendizado de Máquina;
+- Atividade e validação do código de previsão de Vendas (Regressão Linear);
+- 
