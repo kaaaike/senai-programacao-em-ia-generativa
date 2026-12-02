@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 
-st.header("Previsão de Vendas")
+st.title("Previsão de Vendas")
 
 # Dados: [Investimento em Marketing] -> Faturamento
 dados_vendas = pd.DataFrame({
@@ -14,8 +14,8 @@ dados_vendas = pd.DataFrame({
 modelo_vendas = LinearRegression()
 modelo_vendas.fit(dados_vendas[['investimento']], dados_vendas['faturamento'])
 
-# Entrada do usuário (de R$ 0 a R$ 1000, começando em R$ 300)
-inv_marketing = st.slider('Investimento em Marketing (R$)', 0, 1000, 300)
+# Entrada do usuário (de R$ 1 a R$ 1000, começando em R$ 100)
+inv_marketing = st.slider('Investimento em Marketing (R$)', 1, 1000, 100)
 
 # Realizando a previsão
 faturamento_previsto = modelo_vendas.predict([[inv_marketing]])
