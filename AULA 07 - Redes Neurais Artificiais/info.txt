@@ -1,0 +1,2 @@
+- Criação de aplicação utilizando Rdes Neurais (Simulador de Crédito de veículos)
+ - Atividades: https://prairie-heath-fb8.notion.site/6-Redes-Neurais-Artificiais-327afcc37ceb8098b4cce7b98e7099c5
