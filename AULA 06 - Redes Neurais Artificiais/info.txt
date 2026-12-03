@@ -1,0 +1,11 @@
+Funções de ativação usadas em redes neurais artificiais e deep learning para introduzir não linearidade e definir o sinal de saída de um neurônio:
+
+- ReLU
+- Sigmold
+- Tanh
+- Leaky ReLU
+- ELU
+- Softmax
+
+Ativando a função neural no código:
+Dense(16, activation="relu")
