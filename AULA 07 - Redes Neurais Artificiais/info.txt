@@ -1,3 +1,4 @@
+# 03/12/2026
 - Criação de aplicação utilizando Redes Neurais (Simulador de Crédito de Veículos)
  - Atividades: https://prairie-heath-fb8.notion.site/6-Redes-Neurais-Artificiais-327afcc37ceb8098b4cce7b98e7099c5
 
@@ -10,3 +11,7 @@
 
 - Analise de Palavras e geração de sentimentos
  - app_analise_sentimento.py
+
+# 04/12/2026
+- Criação da aplicação app_conta_palavras.py
+ - Utilizado NLTK e prompt COSTAR
