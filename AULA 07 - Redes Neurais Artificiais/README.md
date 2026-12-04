@@ -26,7 +26,7 @@ Um cliente quer financiar um veículo e precisa saber se o banco liberará o cr�
 | Renda mensal | Em R$ |
 | Valor do veículo | Em R$ |
 | Valor da entrada | Em R$ |
-| Prazo | De 12 a 60 meses, em passos de 6 |
+| Prazo | De 02 a 60 meses, em passos de 1 |
 | Valor da parcela desejada | Em R$ |
 
 ## Regras de negócio
@@ -39,7 +39,7 @@ Todas as regras ficam centralizadas na classe `PoliticaCredito` (dataclass imut�
 | 2 | Renda mínima | Renda mensal de, no mínimo, R$ 1.621,00 (1 salário mínimo; ajustar conforme o ano vigente) | `renda_minima` |
 | 3 | Comprometimento de renda | Parcela de até 30% da renda mensal | `comprometimento_max` |
 | 4 | Entrada mínima | Entrada de, no mínimo, 5% do valor do veículo | `entrada_min_pct` |
-| 5 | Prazo | Entre 12 e 60 meses | `prazo_min`, `prazo_max` |
+| 5 | Prazo | Entre 02 e 60 meses | `prazo_min`, `prazo_max` |
 | 6 | Quitação | `parcela × prazo` deve cobrir o valor financiado (`valor do veículo − entrada`), considerando apenas o principal, sem juros | — |
 | 7 | Score | Probabilidade de aprovação estimada pela rede neural de, no mínimo, 50% | `corte_score` |
 

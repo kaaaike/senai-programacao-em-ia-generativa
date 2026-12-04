@@ -22,7 +22,7 @@ class PoliticaCredito:
     renda_minima: float = 1621.00      # 1 salário mínimo — ajuste conforme o ano vigente
     comprometimento_max: float = 0.30  # parcela <= 30% da renda
     entrada_min_pct: float = 0.05      # entrada >= 5% do valor do veículo
-    prazo_min: int = 12
+    prazo_min: int = 2
     prazo_max: int = 60
     corte_score: float = 0.50          # probabilidade mínima do modelo para aprovar
 
@@ -281,7 +281,7 @@ def main():
 
         c4, c5, c6 = st.columns(3)
         entrada = c4.number_input("Valor da entrada (R$)", min_value=0.0, value=1500.0, step=100.0, format="%.2f")
-        prazo = c5.select_slider("Prazo (meses)", options=list(range(POLITICA.prazo_min, POLITICA.prazo_max + 1, 6)), value=36)
+        prazo = c5.slider("Prazo (meses)", min_value=POLITICA.prazo_min, max_value=POLITICA.prazo_max, value=36, step=1)
         parcela = c6.number_input("Valor da parcela desejada (R$)", min_value=0.0, value=700.0, step=50.0, format="%.2f")
 
         enviado = st.form_submit_button("Analisar crédito", type="primary")
