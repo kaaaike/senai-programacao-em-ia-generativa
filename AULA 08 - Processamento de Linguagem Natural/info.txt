@@ -1,0 +1,7 @@
+AULA 8
+- Biblioteca SPACY;
+ - https://spacy.io
+
+- Utilização de prompt em anexo ao repo
+- Flask
+- Criação de uma aplicação para identificar Comentários Positivos, Negativos e Neutros com base nos textos colados ou redigidos no Input Text
