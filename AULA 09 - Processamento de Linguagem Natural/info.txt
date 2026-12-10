@@ -1,0 +1,19 @@
+AULA 9
+
+- Visão computacional, área da IA que permite que máquinas "enxerguem" e interpretem 
+imagens e vídeos, de forma semelhante (mas não igual) ao olho humano.
+- Ultralytics: https://docs.ultralytics.com/pt
+--------------------------------------------------------
+
+## CO-STAR é melhor para:
+“o que eu quero construir e por quê”
+
+## REACT (R-A-O) é melhor para:
+“como eu vou construir isso agora”
+
+CO-STAR = planejamento inteligente
+R-A-O = execução inteligente
+JUNTOS = engenharia completa de visão computacional
+--------------------------------------------------------
+
+- Aplicação de detecção de Objetos
