@@ -1,0 +1,32 @@
+Protocolo: CH-20261211-691CE5
+Categoria: Erro no servidor
+Status: em_atendimento
+Aberto em: 2026-12-11 20:33:37
+----------------------------------------
+[2026-12-11 20:33:37] Suporte: Olá! Você está no suporte técnico. Seu protocolo é CH-20261211-691CE5.
+
+Descreva o seu problema que vou te ajudar.
+[2026-12-11 20:33:48] Cliente: e o quinhentos.
+[2026-12-11 20:33:48] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:34:10] Cliente: Obrigado por assistir.
+[2026-12-11 20:34:10] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:34:20] Cliente: Se a gente produzir áudio, a gente tem que ver o que a gente vai fazer.
+[2026-12-11 20:34:20] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:34:27] Cliente: Eu vou subir e eu vou subir.
+[2026-12-11 20:34:27] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:34:58] Cliente: Eroclinic 2.1
+[2026-12-11 20:34:58] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:35:08] Cliente: e rouquinha em tudo.
+[2026-12-11 20:35:08] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:35:20] Cliente: e o fôlego é esse, fica fôlego, né, meu? Porque ele não entende, porque ele é...
+[2026-12-11 20:35:20] Suporte: Não consegui identificar o problema. Pode descrever de outra forma? Atendo erros de servidor (ex.: erro 503), de rede (ex.: sem internet) e de requisição (ex.: erro 404).
+[2026-12-11 20:35:34] Cliente: 503.
+[2026-12-11 20:35:34] Suporte: Entendi, parece ser um erro no servidor. O código 503 indica que o servidor está temporariamente indisponível ou sobrecarregado.
+
+Passo 1 de 3: Aguarde 2 minutos e atualize a página (F5 ou Ctrl+F5). Erros de indisponibilidade costumam ser temporários.
+
+Me avise se funcionou ou não.
+[2026-12-11 20:35:53] Cliente: Esta é a sua missão.
+[2026-12-11 20:35:53] Suporte: Não entendi bem. O passo anterior funcionou? Diga "funcionou" ou "não funcionou", ou descreva outro problema.
+[2026-12-11 20:36:01] Cliente: O que? O marfé ou o que? Ah, eu vou ver pra você que eu vou cuidar.
+[2026-12-11 20:36:01] Suporte: Não entendi bem. O passo anterior funcionou? Diga "funcionou" ou "não funcionou", ou descreva outro problema.
