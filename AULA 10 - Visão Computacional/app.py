@@ -1,29 +1,26 @@
 """
 Central de suporte por voz: o cliente fala, o celularzinho responde.
 
-Fluxo: microfone -> faster-whisper -> PLN (NLTK) -> base de conhecimento -> resposta
-Chamados e mensagens ficam registrados em SQLite.
+Fluxo: microfone do NAVEGADOR (st.audio_input) -> faster-whisper -> PLN (NLTK)
+       -> base de conhecimento -> resposta. Chamados e mensagens ficam em SQLite.
 
-Instalar: pip install -U streamlit nltk numpy sounddevice faster-whisper "av<19"
-Rodar:    streamlit run app_suporte.py
+Funciona em Linux/Render: o áudio vem do navegador, não de placa de som do servidor.
+
+Instalar: pip install -r requirements.txt
+Rodar:    streamlit run app.py
 """
 import html
-import queue
+import io
 import re
 import sqlite3
-import threading
 import unicodedata
 import uuid
-from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 
 import nltk
-import numpy as np
-import sounddevice as sd
 import streamlit as st
 from faster_whisper import WhisperModel
 from nltk.stem.snowball import SnowballStemmer
@@ -32,14 +29,7 @@ from nltk.tokenize import RegexpTokenizer
 # ---------------------------------------------------------------------------
 # CONFIGURAÇÃO
 # ---------------------------------------------------------------------------
-SAMPLE_RATE = 16000        # Taxa nativa esperada pelo Whisper
-BLOCO_SEGUNDOS = 0.1       # Tamanho de cada bloco lido do microfone
-LIMIAR_VOZ = 0.012         # Energia (RMS) acima disso = alguém falando; ajuste ao seu microfone
-PAUSA_SEGUNDOS = 1.2       # Silêncio que marca o FIM da fala do cliente
-MIN_FALA_SEGUNDOS = 0.6    # Fala menor que isso é ruído (clique, tosse) e é ignorada
-MAX_FALA_SEGUNDOS = 20     # Teto de segurança caso o ambiente nunca fique em silêncio
-
-MODEL_SIZE = "small"
+MODEL_SIZE = "base"        # "small" é mais preciso, mas precisa de mais RAM (no Render gratuito use base/tiny)
 DEVICE = "cpu"             # Para GPU: "cuda"
 COMPUTE_TYPE = "int8"      # Para GPU: "float16"
 
@@ -180,7 +170,7 @@ class Database:
     @contextmanager
     def _conn(self):
         # Uma conexão por operação: o sqlite3 não deixa compartilhar conexão entre
-        # threads, e aqui escrevem a thread do microfone e a thread da tela.
+        # threads, e o Streamlit atende cada visitante em uma thread diferente.
         con = sqlite3.connect(self.path)
         con.row_factory = sqlite3.Row
         try:
@@ -349,146 +339,65 @@ class Atendente:
 
 
 # ---------------------------------------------------------------------------
-# MICROFONE + WHISPER (thread em background)
+# TRANSCRIÇÃO (faster-whisper)
 # ---------------------------------------------------------------------------
-class Transcriber:
-    """Captura o microfone, detecta o fim de cada fala e entrega o texto via callback."""
+@st.cache_resource(show_spinner="Carregando o modelo de voz (só na primeira vez)...")
+def get_model() -> WhisperModel:
+    # O modelo é pesado: carrega uma vez por processo e é reaproveitado.
+    return WhisperModel(MODEL_SIZE, device=DEVICE, compute_type=COMPUTE_TYPE)
 
-    def __init__(self, on_text: Callable[[str], None]):
-        self._on_text = on_text
-        self._stop_event = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._model: WhisperModel | None = None
-        self.status = "parado"
 
-    @property
-    def running(self) -> bool:
-        return self._thread is not None and self._thread.is_alive()
-
-    def start(self) -> None:
-        self._stop_event.clear()               # idempotente: "Iniciar" logo após "Parar" retoma a thread
-        if not self.running:
-            self._thread = threading.Thread(target=self._run, daemon=True)
-            self._thread.start()
-
-    def stop(self) -> None:
-        self._stop_event.set()
-
-    def _run(self) -> None:
-        try:
-            if self._model is None:
-                self.status = "carregando modelo..."
-                self._model = WhisperModel(MODEL_SIZE, device=DEVICE, compute_type=COMPUTE_TYPE)
-
-            fila: queue.Queue = queue.Queue()
-
-            def on_audio(indata, frames, time_info, status):
-                fila.put(indata.copy())        # callback só enfileira: o microfone nunca para
-
-            pre_roll: deque = deque(maxlen=3)  # ~300 ms antes da voz, para não cortar a 1ª sílaba
-            fala: list[np.ndarray] = []
-            falando, amostras, silencio = False, 0, 0
-            self.status = "ouvindo..."
-
-            with sd.InputStream(
-                samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                blocksize=int(SAMPLE_RATE * BLOCO_SEGUNDOS), callback=on_audio,
-            ):
-                while not self._stop_event.is_set():
-                    try:
-                        bloco = fila.get(timeout=0.2)   # timeout para reagir ao stop
-                    except queue.Empty:
-                        continue
-
-                    tem_voz = float(np.sqrt(np.mean(bloco ** 2))) > LIMIAR_VOZ
-
-                    if not falando:
-                        if tem_voz:
-                            falando, silencio = True, 0
-                            fala = list(pre_roll) + [bloco]
-                            amostras = sum(len(b) for b in fala)
-                        else:
-                            pre_roll.append(bloco)
-                        continue
-
-                    fala.append(bloco)
-                    amostras += len(bloco)
-                    silencio = 0 if tem_voz else silencio + len(bloco)
-
-                    # Fim de turno: pausa depois da fala (ou teto de segurança).
-                    if silencio >= PAUSA_SEGUNDOS * SAMPLE_RATE or amostras >= MAX_FALA_SEGUNDOS * SAMPLE_RATE:
-                        if amostras >= MIN_FALA_SEGUNDOS * SAMPLE_RATE:
-                            self._transcrever(np.squeeze(np.concatenate(fala)))
-                        fala, falando, amostras, silencio = [], False, 0, 0
-                        pre_roll.clear()
-        except Exception as exc:  # microfone ausente, driver, modelo...
-            self.status = f"erro: {exc}"
-        else:
-            self.status = "parado"
-
-    def _transcrever(self, audio: np.ndarray) -> None:
-        self.status = "transcrevendo..."
-        # vad_filter evita que o Whisper invente frases em trechos sem fala.
-        segments, _ = self._model.transcribe(audio, language="pt", vad_filter=True)
-        texto = " ".join(seg.text.strip() for seg in segments).strip()
-        if texto:
-            self._on_text(texto)
-        self.status = "ouvindo..."
+def transcrever(audio_bytes: bytes) -> str:
+    # O faster-whisper aceita arquivo em memória e decodifica com o PyAV (pacote "av"):
+    # não precisa de numpy nem de biblioteca de áudio do sistema (PortAudio).
+    # vad_filter evita que o Whisper invente frases em trechos sem fala.
+    segments, _ = get_model().transcribe(io.BytesIO(audio_bytes), language="pt", vad_filter=True)
+    return " ".join(seg.text.strip() for seg in segments).strip()
 
 
 # ---------------------------------------------------------------------------
-# ORQUESTRAÇÃO: liga microfone, atendente e banco
+# SERVIÇO: casos de uso do atendimento
+#
+# Não guarda estado de visitante: quem chama informa o chamado_id (que fica no
+# st.session_state de cada navegador). Assim, vários visitantes não se misturam.
 # ---------------------------------------------------------------------------
-class SupportSession:
+class SupportService:
     def __init__(self, db: Database, atendente: Atendente):
         self.db = db
         self.atendente = atendente
-        self.chamado_id: int | None = None
-        self._lock = threading.Lock()          # a fala (thread do mic) e o botão Novo (tela) mexem no mesmo chamado
-        self.transcriber = Transcriber(on_text=self._cliente_falou)
 
-    def novo_atendimento(self) -> None:
-        with self._lock:
-            chamado = self.db.criar_chamado()
-            self.chamado_id = chamado.id
-            # A 1ª mensagem do atendimento é sempre o protocolo.
-            self.db.add_mensagem(
-                chamado.id, "suporte",
-                f"Olá! Você está no suporte técnico. Seu protocolo é {chamado.protocolo}.\n\n"
-                "Descreva o seu problema que vou te ajudar.",
-            )
-        self.transcriber.start()
+    def abrir_chamado(self) -> int:
+        chamado = self.db.criar_chamado()
+        # A 1ª mensagem do atendimento é sempre o protocolo.
+        self.db.add_mensagem(
+            chamado.id, "suporte",
+            f"Olá! Você está no suporte técnico. Seu protocolo é {chamado.protocolo}.\n\n"
+            "Descreva o seu problema que vou te ajudar.",
+        )
+        return chamado.id
 
-    def parar_microfone(self) -> None:
-        self.transcriber.stop()
+    def processar_fala(self, chamado_id: int, texto: str) -> None:
+        chamado = self.db.obter_chamado(chamado_id)
+        if chamado.status in STATUS_FINAIS:
+            return
+        self.db.add_mensagem(chamado_id, "cliente", texto)
+        resposta = self.atendente.responder(chamado, texto)
+        self.db.atualizar_chamado(chamado_id, resposta)
+        self.db.add_mensagem(chamado_id, "suporte", resposta.texto)
 
-    def _cliente_falou(self, texto: str) -> None:
-        with self._lock:
-            if self.chamado_id is None:
-                return
-            chamado = self.db.obter_chamado(self.chamado_id)
-            if chamado.status in STATUS_FINAIS:    # fala que chegou depois do encerramento
-                return
-            self.db.add_mensagem(chamado.id, "cliente", texto)
-            resposta = self.atendente.responder(chamado, texto)
-            self.db.atualizar_chamado(chamado.id, resposta)
-            self.db.add_mensagem(chamado.id, "suporte", resposta.texto)
-            if resposta.status in STATUS_FINAIS:
-                self.transcriber.stop()            # chamado encerrado: para de ouvir
-
-    def visao(self) -> tuple[Chamado | None, list[Mensagem], str]:
+    def visao(self, chamado_id: int | None) -> tuple[Chamado | None, list[Mensagem], str]:
         """Tudo que a tela precisa: chamado, mensagens e a linha de status do cabeçalho."""
-        if self.chamado_id is None:
+        if chamado_id is None:
             return None, [], "Aguardando atendimento"
-        chamado = self.db.obter_chamado(self.chamado_id)
+        chamado = self.db.obter_chamado(chamado_id)
         if chamado.status in STATUS_FINAIS:
             estado = f"encerrado ({chamado.status})"
         else:
-            estado = self.transcriber.status
-        return chamado, self.db.listar_mensagens(chamado.id), f"{chamado.protocolo} • {estado}"
+            estado = "aguardando sua fala"
+        return chamado, self.db.listar_mensagens(chamado_id), f"{chamado.protocolo} • {estado}"
 
-    def exportar_chamado(self) -> str:
-        chamado, mensagens, _ = self.visao()
+    def exportar_chamado(self, chamado_id: int | None) -> str:
+        chamado, mensagens, _ = self.visao(chamado_id)
         if chamado is None:
             return "Nenhum atendimento iniciado."
         titulo = self.atendente.base[chamado.categoria]["titulo"] if chamado.categoria else "não identificada"
@@ -504,20 +413,20 @@ class SupportSession:
             linhas.append(f"[{m.criado_em.replace('T', ' ')}] {quem}: {m.texto}")
         return "\n".join(linhas)
 
-    def salvar_chamado(self) -> Path | None:
-        chamado, _, _ = self.visao()
+    def salvar_chamado(self, chamado_id: int | None) -> Path | None:
+        chamado, _, _ = self.visao(chamado_id)
         if chamado is None:
             return None
         PASTA_CHAMADOS.mkdir(exist_ok=True)                # cria a pasta na primeira vez
         caminho = PASTA_CHAMADOS / f"{chamado.protocolo}.txt"
-        caminho.write_text(self.exportar_chamado(), encoding="utf-8")
+        caminho.write_text(self.exportar_chamado(chamado_id), encoding="utf-8")
         return caminho
 
 
 @st.cache_resource
-def get_session() -> SupportSession:
-    # Um único objeto para o processo: evita vários microfones/threads a cada rerun.
-    return SupportSession(Database(DB_PATH), Atendente(ProcessadorPLN(), BASE_CONHECIMENTO))
+def get_service() -> SupportService:
+    # Um único serviço por processo (stateless), compartilhado por todos os visitantes.
+    return SupportService(Database(DB_PATH), Atendente(ProcessadorPLN(), BASE_CONHECIMENTO))
 
 
 # ---------------------------------------------------------------------------
@@ -579,40 +488,36 @@ def build_phone_html(mensagens: list[Mensagem], status_line: str, live: bool) ->
     )
 
 
-# Fragmento com run_every: só o celular reexecuta a cada 1s para trazer mensagens novas.
-@st.fragment(run_every=1.0)
-def render_phone(session: SupportSession) -> None:
-    _, mensagens, status_line = session.visao()
-    st.markdown(
-        build_phone_html(mensagens, status_line, session.transcriber.running),
-        unsafe_allow_html=True,
-    )
-
-
 def main() -> None:
     st.set_page_config(page_title="Suporte por voz", page_icon="🎧", layout="centered")
     st.markdown(PHONE_CSS, unsafe_allow_html=True)
 
-    session = get_session()
+    service = get_service()
 
-    col_novo, col_parar = st.columns(2)
-    if col_novo.button("📞 Novo atendimento", use_container_width=True):
-        session.novo_atendimento()
-    if col_parar.button("⏹️ Parar microfone", use_container_width=True):
-        session.parar_microfone()
+    # Estado POR VISITANTE: cada navegador tem o seu chamado.
+    st.session_state.setdefault("chamado_id", None)
+    st.session_state.setdefault("audio_n", 0)      # muda a key do gravador para limpá-lo
+
+    if "aviso" in st.session_state:                # mensagem que sobrevive ao st.rerun()
+        st.warning(st.session_state.pop("aviso"))
+
+    if st.button("📞 Novo atendimento", use_container_width=True):
+        st.session_state.chamado_id = service.abrir_chamado()
+        st.session_state.audio_n += 1
 
     # Lê o chamado DEPOIS dos cliques, para refletir um atendimento recém-criado.
-    chamado, _, _ = session.visao()
+    chamado_id = st.session_state.chamado_id
+    chamado, mensagens, status_line = service.visao(chamado_id)
+    pode_falar = chamado is not None and chamado.status not in STATUS_FINAIS
 
     col_salvar, col_baixar = st.columns(2)
     if col_salvar.button("💾 Salvar chamado", disabled=chamado is None, use_container_width=True):
-        st.toast(f"Chamado salvo em {session.salvar_chamado()}")
+        st.toast(f"Chamado salvo em {service.salvar_chamado(chamado_id)}")
 
-    # data como função: o texto é gerado no CLIQUE, então traz o chamado mais
-    # recente mesmo com o celular se atualizando sozinho em segundo plano.
+    # data como função: o texto é gerado no CLIQUE, então traz o chamado mais recente.
     col_baixar.download_button(
         "⬇️ Baixar chamado",
-        data=session.exportar_chamado,
+        data=lambda: service.exportar_chamado(chamado_id),
         file_name=f"{chamado.protocolo if chamado else 'chamado'}.txt",
         mime="text/plain",
         on_click="ignore",                      # o clique não dispara rerun da página
@@ -620,7 +525,23 @@ def main() -> None:
         use_container_width=True,
     )
 
-    render_phone(session)
+    st.markdown(build_phone_html(mensagens, status_line, pode_falar), unsafe_allow_html=True)
+
+    # Microfone do NAVEGADOR (funciona em localhost e em HTTPS, como no Render).
+    audio = st.audio_input(
+        "🎤 Grave sua fala e clique em parar para enviar",
+        key=f"audio_{st.session_state.audio_n}",
+        disabled=not pode_falar,
+    )
+    if audio is not None:
+        with st.spinner("Transcrevendo..."):
+            texto = transcrever(audio.getvalue())
+        if texto:
+            service.processar_fala(chamado_id, texto)
+        else:
+            st.session_state.aviso = "Não consegui ouvir nada. Tente gravar de novo."
+        st.session_state.audio_n += 1           # nova key = gravador limpo para a próxima fala
+        st.rerun()
 
 
 if __name__ == "__main__":

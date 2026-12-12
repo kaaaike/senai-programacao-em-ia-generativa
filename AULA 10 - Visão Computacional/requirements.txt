@@ -1,6 +1,4 @@
 streamlit>=1.68
 nltk>=3.9
-numpy
-sounddevice
 faster-whisper
 av<19
