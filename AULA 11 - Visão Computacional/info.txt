@@ -1,0 +1,3 @@
+AULA 11
+- Groq (API KEY);
+- Criar um agente de Agendamentos
