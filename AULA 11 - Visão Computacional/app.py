@@ -12,6 +12,7 @@ from functools import lru_cache
 
 import nltk
 import streamlit as st
+from dotenv import load_dotenv
 from groq import Groq
 from nltk.corpus import stopwords
 from nltk.stem import RSLPStemmer
@@ -22,11 +23,13 @@ os.environ["TZ"] = "America/Sao_Paulo"  # servidores rodam em UTC; sem isso "hoj
 if hasattr(time, "tzset"):  # no Windows local não existe e não é necessário
     time.tzset()
 
+load_dotenv()  # lê o .env local; no Render as variáveis vêm do painel    
+
 # ───────────────────────── Configuração ─────────────────────────
 DB_PATH = "salao.db"
 TELEFONE = os.environ.get("SALAO_TELEFONE", "(11) 99999-9999")
 ADMIN_EMAIL = "admin@salao.com"
-ADMIN_SENHA = os.environ.get("ADMIN_SENHA", "admin123")
+ADMIN_SENHA="admin123"
 MODELO_GROQ = "openai/gpt-oss-120b"
 ABERTURA, FECHAMENTO, PASSO = 9 * 60, 18 * 60, 30  # expediente em minutos; grade de 30 min
 DIAS_ABERTOS = {0, 1, 2, 3, 4, 5}                    # seg–sáb
@@ -34,6 +37,8 @@ DIAS_A_FRENTE = 60
 ALEATORIO = 0  # id fictício usado para "Profissional aleatório"
 DEBUG = os.environ.get("SALAO_DEBUG", "1") == "1"  # mostra a causa de falhas do Groq; use 0 em produção
 DIAS_PT = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+SALAO_DEBUG=0
+PYTHON_VERSION="3.12.8"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS usuarios(
